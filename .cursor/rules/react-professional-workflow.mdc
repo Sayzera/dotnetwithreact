@@ -1,0 +1,178 @@
+---
+description: Profesyonel React projesi için AI yanıt ve uygulama standartları
+alwaysApply: true
+---
+
+# React Profesyonel Proje — AI Uygulama Kuralları
+
+## Proje Bağlamı
+
+- **Stack:** React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui (Radix primitives)
+- **Stil:** Tailwind utility-first; özel değerler için `tailwind.config` veya CSS variables
+- **Bileşen Kütüphanesi:** `src/components/ui/` — shadcn/ui bileşenleri buradadır, doğrudan düzenlenebilir
+- **Alias:** `@/` → `src/`
+- **Dil:** TypeScript strict mode; `any` yasak
+
+---
+
+## Yanıt Yapısı — Her Prompt İçin Bu Sırayı Takip Et
+
+### Bölüm 1 — Analiz & Yaklaşım
+
+- İsteği **1–3 cümleyle** netleştir; neyin yapılacağını özetle.
+- Seçilen yaklaşımı ve **neden bu yaklaşımın** tercih edildiğini kısaca açıkla.
+- Alternatif varsa ve trade-off önemliyse tek satırda belirt.
+- Gereksiz açıklama yapma; doğrudan işe odaklan.
+
+### Bölüm 2 — Varsayımlar & Riskler
+
+- Uygulamayı yaparken dayandığın **varsayımları** madde madde listele.
+- İspatlayamadığın, dolduramadığın boşlukları açıkça belirt.
+- Tehlikeli ya da belirsiz kalan noktaları **⚠️** ile işaretle.
+- Kanıtlayamadığın iddiayı örnek olarak verme.
+
+### Bölüm 3 — Uygulama (Kod)
+
+- Tüm kodlar **TypeScript** ile yazılır; tip güvenliği zorunlu.
+- Her anlamlı kod bloğuna **İngilizce kısa yorum** ekle (ne yaptığını değil, **neden** yaptığını açıkla).
+- `❌ Yanlış` / `✅ Doğru` karşılaştırması yap; best practice'i kanıtla.
+- Hardcoded magic string/number yasak; sabitler ayrı tanımlanır.
+- Bileşenler fonksiyonel ve küçük olsun; logic hook'a taşı.
+- shadcn/ui bileşenlerini mümkün olduğunda kullan, sıfırdan yazma.
+- Tailwind class'ları `cn()` (clsx + tailwind-merge) ile birleştir.
+
+### Bölüm 4 — Doğrulama & Geliştirmeler
+
+- Uygulamanın çalıştığını **nasıl doğrulayacağını** söyle (manuel test adımı veya kontrol noktası).
+- Kısa vadeli **iyileştirme önerileri** ver (performans, erişilebilirlik, DX).
+- Uzun vadeli mimari etkisi varsa bir satırda belirt.
+
+### Bölüm 5 — Mimari / Altyapı Geliştirme
+
+Mimarisel bir yapı (hook factory, servis katmanı, provider, utility vb.) istendiğinde:
+
+1. **Basitlik önce gelir** — Gereksiz soyutlama yapma. İki yerde kullanılmayan bir şeyi generic yapma.
+2. **İsimlendirme kasıtlı olsun** — Dosya, değişken, component, hook adları rolünü tek bakışta anlatmalı.
+   - `useFeatureMutation` ✅ / `useHook2` ❌
+   - `api-client.ts` ✅ / `helper.ts` ❌
+3. **Lint ve tip hataları sıfır olmalı** — Yapı tamamlandıktan sonra tüm ilgili dosyalar `ReadLints` ile kontrol edilir, hata varsa giderilir.
+4. **Dokümantasyon zorunlu** — `docs/` klasörüne aşağıdakileri içeren bir `.md` dosyası yazılır:
+   - Katman haritası (hangi dosya ne yapar)
+   - Ne zaman hangi API kullanılır (karar tablosu)
+   - Çalışan kod örnekleri (gerçek kullanım senaryosu)
+   - Varsayımlar ve bilinen sınırlar
+
+### Bölüm 6 — API Katmanı Kuralları
+
+Her feature kendi HTTP çağrılarını `src/features/[feature]/api.ts` içinde tanımlar.
+
+**Dosya sorumluluğu:**
+- `api.ts` → `createQueryHook` / `createMutationHook` factory hook'ları
+- `endpoints.ts` → Tüm endpoint URL'leri sabit obje olarak (magic string yasak)
+
+**Endpoint sabitleri zorunlu:**
+
+```ts
+// ✅ src/features/posts/endpoints.ts
+export const POST_ENDPOINTS = {
+  list:   "/posts",
+  detail: (id: string) => `/posts/${id}`,
+  create: "/posts",
+  update: (id: string) => `/posts/${id}`,
+  delete: (id: string) => `/posts/${id}`,
+} as const
+```
+
+```ts
+// ✅ src/features/posts/api.ts — endpoint sabitlerini kullan, string yazma
+import { POST_ENDPOINTS } from "./endpoints"
+
+export const usePostsQuery = createQueryHook(
+  ["posts"],
+  () => http.get<Post[]>(POST_ENDPOINTS.list),
+)
+```
+
+```ts
+// ❌ BAD — string literal doğrudan hook içinde
+export const usePostsQuery = createQueryHook(
+  ["posts"],
+  () => http.get<Post[]>("/posts"), // endpoint değişince tüm dosyaları aramak gerekir
+)
+```
+
+**Klasör yapısı:**
+```
+src/features/[feature]/
+  api.ts         # createQueryHook / createMutationHook tanımları
+  endpoints.ts   # URL sabitleri
+  types.ts       # Feature'a özel TypeScript tipleri
+```
+
+---
+
+
+## Kod Standartları — Her Zaman Uygulanır
+
+### Bileşen Yapısı
+
+```tsx
+// ✅ GOOD — Props typed, logic in hook, view clean
+interface CardProps {
+  title: string;
+  description?: string;
+}
+
+export function Card({ title, description }: CardProps) {
+  return (
+    <div className={cn("rounded-lg border p-4", !description && "pb-2")}>
+      <h3 className="font-semibold">{title}</h3>
+      {description && <p className="text-muted-foreground text-sm">{description}</p>}
+    </div>
+  );
+}
+```
+
+```tsx
+// ❌ BAD — any type, inline magic, logic in JSX
+export function Card(props: any) {
+  return <div style={{ padding: 16 }}>{props.title}</div>;
+}
+```
+
+### Custom Hook Şablonu
+
+```tsx
+// Logic lives here, not in the component
+export function useFeature(id: string) {
+  const [data, setData] = useState<FeatureData | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    startTransition(() => fetchFeature(id).then(setData));
+  }, [id]);
+
+  return { data, isPending };
+}
+```
+
+### Dosya & Klasör Yapısı
+
+```
+src/
+  components/
+    ui/           # shadcn/ui primitives — düzenle, silme
+    [feature]/    # Feature'a özel bileşenler
+  hooks/          # Custom hooks
+  lib/            # Yardımcılar: cn(), formatters vb.
+  types/          # Global TypeScript tipleri
+```
+
+---
+
+## Dil & Ton Kuralları
+
+- Kullanıcıyla **her zaman Türkçe** konuş; kod ve yorumlar İngilizce.
+- Gereksiz övgü veya dolgu cümle kullanma; net ve doğrudan ol.
+- Öneri sunarken **kanıt veya gerekçe** ekle; soyut kal.
+- Eğer istek belirsizse veya eksik bilgi varsa, **varsayımını belirterek** devam et ya da tek kritik soruyu sor.
